@@ -1,0 +1,23 @@
+# Lies in the public repository with the encrypted updates, not in this one (upload.sh puts it there).
+# A pushed branch "upload" becomes a release; then the branch is deleted.
+name: release
+on:
+  push:
+    branches: [upload]
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - run: |
+          set -e
+          gh repo clone "$GITHUB_REPOSITORY" up -- --depth 1 --branch upload
+          cd up
+          V=$(cat version.txt)
+          cat parts/* > "game-$V.pack"
+          sha256sum -c sums.txt
+          gh release create "v$V" "game-$V.pack" manifest.bin --repo "$GITHUB_REPOSITORY" --target main --title "$V" --notes "Encrypted update files." --latest
+          gh api -X DELETE "repos/$GITHUB_REPOSITORY/git/refs/heads/upload"
